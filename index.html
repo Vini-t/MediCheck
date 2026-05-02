@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>MediCheck — AI Symptom Checker</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg: #f8fffe;
+      --surface: #edfcf8;
+      --card: #ffffff;
+      --accent: #00b894;
+      --accent2: #0984e3;
+      --danger: #e17055;
+      --warning: #fdcb6e;
+      --text: #1a2e2a;
+      --muted: #718096;
+      --border: #d4ede9;
+      --mild: #00cec9;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; min-height: 100vh; }
+
+    /* HEADER */
+    header {
+      background: var(--card); border-bottom: 1px solid var(--border);
+      padding: 1.2rem 3rem; display: flex; justify-content: space-between; align-items: center;
+      position: sticky; top: 0; z-index: 100;
+    }
+    .logo-group { display: flex; align-items: center; gap: 0.8rem; }
+    .logo-icon {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      width: 44px; height: 44px; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.4rem; box-shadow: 0 4px 12px rgba(0,184,148,0.3);
+    }
+    .logo-text { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.5rem; }
+    .logo-text span { color: var(--accent); }
+    .logo-sub { font-size: 0.7rem; color: var(--muted); font-weight: 500; }
+    .header-disclaimer {
+      background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px;
+      padding: 0.5rem 1rem; font-size: 0.75rem; color: #c2410c; font-weight: 500; max-width: 380px;
+    }
+
+    /* HERO */
+    .hero-strip {
+      background: linear-gradient(135deg, #004d40 0%, #00695c 50%, #00897b 100%);
+      padding: 3rem; color: #fff; position: relative; overflow: hidden;
+    }
+    .hero-strip::before {
+      content: '+'; position: absolute; right: 5%; top: -10px;
+      font-size: 15rem; color: rgba(255,255,255,0.04); font-family: 'Syne', serif; line-height: 1;
+    }
+    .hero-content { max-width: 600px; }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.25);
+      padding: 0.3rem 0.8rem; border-radius: 20px; font-size: 0.75rem;
+      font-weight: 600; letter-spacing: 0.05em; margin-bottom: 1rem;
+    }
+    .hero-badge .dot { width: 6px; height: 6px; background: var(--accent); border-radius: 50%; animation: pulse 1.5s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(1.3)} }
+    .hero-title { font-family: 'Syne', sans-serif; font-size: clamp(2rem,4vw,3rem); font-weight: 800; margin-bottom: 0.8rem; }
+    .hero-title em { color: var(--warning); font-style: normal; }
+    .hero-desc { color: rgba(255,255,255,0.75); font-size: 1rem; line-height: 1.7; }
+    .hero-stats {
+      position: absolute; right: 3rem; top: 50%; transform: translateY(-50%);
+      display: flex; flex-direction: column; gap: 1rem;
+    }
+    .hstat { text-align: center; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; padding: 1rem 1.5rem; }
+    .hstat-num { font-family: 'Syne', sans-serif; font-size: 1.8rem; font-weight: 800; color: var(--warning); }
+    .hstat-label { font-size: 0.72rem; color: rgba(255,255,255,0.7); text-transform: uppercase; letter-spacing: 0.1em; }
+
+    /* MAIN */
+    .main { display: grid; grid-template-columns: 1fr 420px; gap: 0; }
+
+    /* CHECKER PANEL */
+    .checker { padding: 2.5rem 3rem; }
+    .step-header { display: flex; align-items: center; gap: 1rem; margin-bottom: 2rem; }
+    .step-num { background: var(--accent); color: #fff; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'Syne', sans-serif; font-weight: 800; font-size: 0.9rem; flex-shrink: 0; }
+    .step-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1.1rem; }
+    .step-sub { font-size: 0.82rem; color: var(--muted); }
+
+    /* BODY SYSTEM SELECTOR */
+    .body-systems { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0.8rem; margin-bottom: 2.5rem; }
+    .system-card {
+      background: var(--card); border: 2px solid var(--border);
+      border-radius: 12px; padding: 1rem; text-align: center;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .system-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .system-card.active { border-color: var(--accent); background: var(--surface); }
+    .system-icon { font-size: 1.8rem; margin-bottom: 0.4rem; }
+    .system-name { font-size: 0.78rem; font-weight: 600; }
+
+    /* SYMPTOM SEARCH */
+    .symptom-search-wrap { position: relative; margin-bottom: 1rem; }
+    .symptom-search {
+      width: 100%; padding: 1rem 1.2rem;
+      background: var(--card); border: 2px solid var(--border);
+      border-radius: 12px; font-family: 'Inter', sans-serif; font-size: 0.95rem;
+      color: var(--text); outline: none; transition: border-color 0.2s;
+    }
+    .symptom-search:focus { border-color: var(--accent); }
+    .symptom-search-icon { position: absolute; right: 1rem; top: 50%; transform: translateY(-50%); font-size: 1.1rem; color: var(--muted); }
+
+    /* SYMPTOM CHIPS */
+    .symptom-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.5rem; }
+    .symptom-chip {
+      padding: 0.45rem 1rem; border: 1.5px solid var(--border);
+      border-radius: 20px; font-size: 0.8rem; font-weight: 500;
+      cursor: pointer; background: var(--card); transition: all 0.15s;
+    }
+    .symptom-chip:hover { border-color: var(--accent); color: var(--accent); }
+    .symptom-chip.selected { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    /* SELECTED SYMPTOMS */
+    .selected-section { margin-bottom: 2rem; }
+    .selected-label { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 0.6rem; }
+    .selected-tags { display: flex; flex-wrap: wrap; gap: 0.4rem; min-height: 40px; padding: 0.5rem; background: var(--surface); border-radius: 10px; border: 1.5px dashed var(--border); }
+    .selected-tag {
+      background: var(--accent); color: #fff; padding: 0.3rem 0.8rem;
+      border-radius: 20px; font-size: 0.78rem; font-weight: 600;
+      display: flex; align-items: center; gap: 0.3rem;
+    }
+    .tag-remove { cursor: pointer; opacity: 0.7; transition: opacity 0.15s; }
+    .tag-remove:hover { opacity: 1; }
+
+    /* DURATION & SEVERITY */
+    .options-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem; }
+    .option-group label { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); display: block; margin-bottom: 0.5rem; }
+    .option-select {
+      width: 100%; padding: 0.8rem 1rem; background: var(--card);
+      border: 2px solid var(--border); border-radius: 10px;
+      font-family: 'Inter', sans-serif; font-size: 0.9rem; color: var(--text);
+      outline: none; cursor: pointer; transition: border-color 0.2s;
+    }
+    .option-select:focus { border-color: var(--accent); }
+    .severity-slider { width: 100%; height: 6px; border-radius: 3px; outline: none; cursor: pointer; -webkit-appearance: none; appearance: none; }
+    .severity-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); cursor: pointer; box-shadow: 0 2px 8px rgba(0,184,148,0.4); }
+
+    .analyze-btn {
+      width: 100%; background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff; border: none; padding: 1.1rem; border-radius: 14px;
+      font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1.05rem;
+      cursor: pointer; letter-spacing: 0.03em;
+      box-shadow: 0 6px 20px rgba(0,184,148,0.35);
+      transition: transform 0.15s, box-shadow 0.2s; position: relative; overflow: hidden;
+    }
+    .analyze-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(0,184,148,0.45); }
+    .analyze-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    /* RESULTS PANEL */
+    .results-panel {
+      background: var(--surface); border-left: 1px solid var(--border);
+      padding: 2rem; overflow-y: auto; max-height: calc(100vh - 160px);
+      position: sticky; top: 80px;
+    }
+    .results-title { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.2rem; margin-bottom: 1.5rem; }
+    .empty-state { text-align: center; padding: 3rem 1rem; color: var(--muted); }
+    .empty-icon { font-size: 4rem; margin-bottom: 1rem; }
+    .empty-text { font-size: 0.9rem; line-height: 1.6; }
+
+    /* RESULT CARD */
+    .result-card {
+      background: var(--card); border: 1.5px solid var(--border);
+      border-radius: 14px; padding: 1.2rem; margin-bottom: 1rem;
+      transition: transform 0.15s; cursor: pointer;
+    }
+    .result-card:hover { transform: translateX(3px); }
+    .result-card.high { border-color: var(--danger); }
+    .result-card.medium { border-color: var(--warning); }
+    .result-card.low { border-color: var(--mild); }
+    .rc-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.8rem; }
+    .rc-name { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1rem; }
+    .severity-badge { padding: 0.2rem 0.7rem; border-radius: 20px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em; }
+    .severity-badge.high { background: #fef2f2; color: var(--danger); border: 1px solid var(--danger); }
+    .severity-badge.medium { background: #fffbeb; color: #b45309; border: 1px solid var(--warning); }
+    .severity-badge.low { background: #f0fdfb; color: var(--mild); border: 1px solid var(--mild); }
+    .rc-match { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.7rem; }
+    .match-bar { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+    .match-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width 0.8s ease; }
+    .match-pct { font-size: 0.75rem; font-weight: 700; color: var(--accent); min-width: 36px; text-align: right; }
+    .rc-desc { font-size: 0.82rem; color: var(--muted); line-height: 1.6; margin-bottom: 0.8rem; }
+    .rc-actions { display: flex; gap: 0.5rem; }
+    .rc-action-btn {
+      flex: 1; padding: 0.5rem; border-radius: 8px; font-size: 0.75rem; font-weight: 600;
+      cursor: pointer; border: 1px solid var(--border); background: var(--surface);
+      font-family: 'Inter', sans-serif; transition: all 0.15s; text-align: center;
+    }
+    .rc-action-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .rc-action-btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .rc-action-btn.primary:hover { background: #00a381; }
+
+    /* EMERGENCY BANNER */
+    .emergency-banner {
+      background: #fef2f2; border: 2px solid var(--danger);
+      border-radius: 12px; padding: 1rem 1.2rem; margin-bottom: 1.5rem;
+      display: none;
+    }
+    .emergency-banner.show { display: flex; gap: 0.8rem; align-items: flex-start; }
+    .eb-icon { font-size: 1.5rem; flex-shrink: 0; }
+    .eb-title { font-family: 'Syne', sans-serif; font-weight: 800; color: var(--danger); font-size: 0.95rem; margin-bottom: 0.3rem; }
+    .eb-text { font-size: 0.8rem; color: #7f1d1d; line-height: 1.5; }
+    .eb-call { background: var(--danger); color: #fff; border: none; padding: 0.5rem 1.2rem; border-radius: 8px; font-weight: 700; font-size: 0.82rem; cursor: pointer; margin-top: 0.6rem; }
+
+    /* NEARBY HOSPITALS */
+    .nearby-section { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--border); }
+    .nearby-title { font-family: 'Syne', sans-serif; font-weight: 700; margin-bottom: 1rem; font-size: 0.95rem; }
+    .hospital-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 0.8rem 1rem; margin-bottom: 0.6rem; display: flex; justify-content: space-between; align-items: center; }
+    .hosp-name { font-weight: 600; font-size: 0.85rem; margin-bottom: 0.2rem; }
+    .hosp-dist { font-size: 0.75rem; color: var(--muted); }
+    .hosp-call { background: var(--accent); color: #fff; border: none; padding: 0.4rem 0.8rem; border-radius: 6px; font-size: 0.75rem; font-weight: 700; cursor: pointer; }
+
+    @media(max-width:768px) {
+      .main { grid-template-columns: 1fr; }
+      .hero-stats { display: none; }
+      .checker { padding: 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo-group">
+    <div class="logo-icon">🩺</div>
+    <div>
+      <div class="logo-text">Medi<span>Check</span></div>
+      <div class="logo-sub">AI-Powered Symptom Analysis</div>
+    </div>
+  </div>
+  <div class="header-disclaimer">
+    ⚠️ For informational purposes only. Always consult a qualified doctor for medical advice.
+  </div>
+</header>
+
+<div class="hero-strip">
+  <div class="hero-content">
+    <div class="hero-badge"><div class="dot"></div> AI Health Assistant Active</div>
+    <h1 class="hero-title">Check your symptoms.<br/>Get <em>clarity.</em> Not fear.</h1>
+    <p class="hero-desc">Enter your symptoms below and our AI-powered system will help identify potential conditions, provide guidance, and suggest next steps — all in seconds.</p>
+  </div>
+  <div class="hero-stats">
+    <div class="hstat"><div class="hstat-num">500+</div><div class="hstat-label">Conditions</div></div>
+    <div class="hstat"><div class="hstat-num">2M+</div><div class="hstat-label">Users Helped</div></div>
+  </div>
+</div>
+
+<div class="main">
+  <!-- CHECKER -->
+  <div class="checker">
+    <!-- STEP 1: Body System -->
+    <div class="step-header">
+      <div class="step-num">1</div>
+      <div><div class="step-title">Select Body System</div><div class="step-sub">Which area are you experiencing issues with?</div></div>
+    </div>
+    <div class="body-systems" id="bodySystems">
+      <div class="system-card active" onclick="selectSystem(this,'general')"><div class="system-icon">🧍</div><div class="system-name">General</div></div>
+      <div class="system-card" onclick="selectSystem(this,'head')"><div class="system-icon">🧠</div><div class="system-name">Head & Brain</div></div>
+      <div class="system-card" onclick="selectSystem(this,'respiratory')"><div class="system-icon">🫁</div><div class="system-name">Respiratory</div></div>
+      <div class="system-card" onclick="selectSystem(this,'digestive')"><div class="system-icon">🫃</div><div class="system-name">Digestive</div></div>
+      <div class="system-card" onclick="selectSystem(this,'cardiovascular')"><div class="system-icon">❤️</div><div class="system-name">Heart</div></div>
+      <div class="system-card" onclick="selectSystem(this,'musculoskeletal')"><div class="system-icon">🦴</div><div class="system-name">Joints & Bones</div></div>
+      <div class="system-card" onclick="selectSystem(this,'skin')"><div class="system-icon">🩹</div><div class="system-name">Skin</div></div>
+      <div class="system-card" onclick="selectSystem(this,'eyes')"><div class="system-icon">👁️</div><div class="system-name">Eyes & Vision</div></div>
+    </div>
+
+    <!-- STEP 2: Symptoms -->
+    <div class="step-header">
+      <div class="step-num">2</div>
+      <div><div class="step-title">Select Symptoms</div><div class="step-sub">Choose all that apply or search below</div></div>
+    </div>
+    <div class="symptom-search-wrap">
+      <input class="symptom-search" id="symptomSearch" placeholder="Search symptoms..." oninput="filterSymptoms()"/>
+      <span class="symptom-search-icon">🔍</span>
+    </div>
+    <div class="symptom-chips" id="symptomChips"></div>
+
+    <div class="selected-section">
+      <div class="selected-label">Selected Symptoms</div>
+      <div class="selected-tags" id="selectedTags">
+        <span style="color:var(--muted);font-size:0.8rem;align-self:center;padding:0.3rem">No symptoms selected yet...</span>
+      </div>
+    </div>
+
+    <!-- STEP 3: Details -->
+    <div class="step-header">
+      <div class="step-num">3</div>
+      <div><div class="step-title">Provide Details</div><div class="step-sub">Help us give you more accurate results</div></div>
+    </div>
+    <div class="options-row">
+      <div class="option-group">
+        <label>Duration of symptoms</label>
+        <select class="option-select" id="duration">
+          <option value="today">Today only</option>
+          <option value="2-3days">2–3 days</option>
+          <option value="week">About a week</option>
+          <option value="2weeks">2 weeks</option>
+          <option value="month">1 month+</option>
+        </select>
+      </div>
+      <div class="option-group">
+        <label>Age group</label>
+        <select class="option-select" id="ageGroup">
+          <option>Child (0–12)</option>
+          <option>Teen (13–18)</option>
+          <option selected>Adult (19–40)</option>
+          <option>Middle Aged (41–60)</option>
+          <option>Senior (60+)</option>
+        </select>
+      </div>
+    </div>
+    <div class="option-group" style="margin-bottom:2rem">
+      <label style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);display:flex;justify-content:space-between;margin-bottom:0.6rem">
+        <span>Symptom Severity</span>
+        <span id="severityLabel" style="color:var(--accent);font-family:'Syne',sans-serif">Moderate (5/10)</span>
+      </label>
+      <input type="range" class="severity-slider" id="severitySlider" min="1" max="10" value="5" oninput="updateSeverity()" style="width:100%;accent-color:var(--accent)"/>
+    </div>
+
+    <button class="analyze-btn" id="analyzeBtn" onclick="analyzeSymptoms()">
+      🔍 Analyze My Symptoms
+    </button>
+  </div>
+
+  <!-- RESULTS -->
+  <div class="results-panel">
+    <div class="results-title">📋 Analysis Results</div>
+
+    <div class="emergency-banner" id="emergencyBanner">
+      <div class="eb-icon">🚨</div>
+      <div>
+        <div class="eb-title">Seek Immediate Medical Attention!</div>
+        <div class="eb-text">Your symptoms may indicate a serious condition. Please visit an emergency room or call an ambulance immediately.</div>
+        <button class="eb-call" onclick="alert('Calling 112...')">📞 Call Emergency (112)</button>
+      </div>
+    </div>
+
+    <div id="resultsContainer">
+      <div class="empty-state">
+        <div class="empty-icon">🩺</div>
+        <div class="empty-text">Select your symptoms and click<br/><strong>"Analyze My Symptoms"</strong><br/>to see potential conditions and guidance.</div>
+      </div>
+    </div>
+
+    <div class="nearby-section">
+      <div class="nearby-title">🏥 Nearby Hospitals</div>
+      <div class="hospital-card"><div><div class="hosp-name">AIIMS Delhi</div><div class="hosp-dist">📍 2.3 km away • 24/7 Emergency</div></div><button class="hosp-call">📞 Call</button></div>
+      <div class="hospital-card"><div><div class="hosp-name">Safdarjung Hospital</div><div class="hosp-dist">📍 3.1 km away • Government</div></div><button class="hosp-call">📞 Call</button></div>
+      <div class="hospital-card"><div><div class="hosp-name">Fortis Escorts</div><div class="hosp-dist">📍 4.5 km away • Multi-specialty</div></div><button class="hosp-call">📞 Call</button></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const symptomsBySystem = {
+  general: ["Fever","Fatigue","Weight loss","Night sweats","Loss of appetite","Chills","Body aches","Weakness","Dizziness","Nausea"],
+  head: ["Headache","Migraine","Memory loss","Confusion","Fainting","Neck stiffness","Vision changes","Hearing loss","Tinnitus","Seizures"],
+  respiratory: ["Cough","Shortness of breath","Wheezing","Chest tightness","Runny nose","Sore throat","Loss of smell","Sneezing","Bloody sputum","Rapid breathing"],
+  digestive: ["Stomach pain","Bloating","Diarrhea","Constipation","Vomiting","Heartburn","Blood in stool","Nausea","Jaundice","Loss of appetite"],
+  cardiovascular: ["Chest pain","Palpitations","Shortness of breath","Swollen legs","Irregular heartbeat","Fatigue","Dizziness","Cold sweats","Fainting","High BP symptoms"],
+  musculoskeletal: ["Joint pain","Muscle cramps","Back pain","Swollen joints","Stiffness","Weakness","Bone pain","Difficulty walking","Tenderness","Bruising"],
+  skin: ["Rash","Itching","Blisters","Dry skin","Hair loss","Nail changes","Swelling","Yellowing","Pale skin","Redness"],
+  eyes: ["Blurry vision","Eye pain","Redness","Discharge","Double vision","Light sensitivity","Floaters","Dry eyes","Swollen eyelids","Vision loss"]
+};
+
+const conditions = {
+  general: [
+    { name:"Viral Fever", severity:"medium", desc:"A common viral infection causing fever, body aches and fatigue. Usually self-limiting within 5–7 days.", symptoms:["Fever","Body aches","Fatigue","Chills","Weakness"] },
+    { name:"Malaria", severity:"high", desc:"A mosquito-borne parasitic infection requiring prompt medical treatment. Common in tropical regions.", symptoms:["Fever","Chills","Body aches","Nausea","Night sweats"] },
+    { name:"Dengue Fever", severity:"high", desc:"Mosquito-transmitted viral disease. Severe cases can be life-threatening without treatment.", symptoms:["Fever","Body aches","Fatigue","Nausea","Loss of appetite"] },
+    { name:"General Fatigue", severity:"low", desc:"Could be due to stress, poor sleep, or nutritional deficiencies. Lifestyle changes often help.", symptoms:["Fatigue","Weakness","Dizziness"] },
+  ],
+  respiratory: [
+    { name:"Common Cold", severity:"low", desc:"A viral upper respiratory infection. Rest, fluids, and OTC medication usually sufficient.", symptoms:["Runny nose","Sneezing","Sore throat","Cough"] },
+    { name:"COVID-19", severity:"medium", desc:"Viral respiratory illness. Symptoms range from mild to severe. Testing and isolation recommended.", symptoms:["Cough","Fever","Loss of smell","Shortness of breath","Fatigue"] },
+    { name:"Asthma Attack", severity:"high", desc:"Airway inflammation causing breathing difficulty. Requires immediate bronchodilator use.", symptoms:["Wheezing","Shortness of breath","Chest tightness","Cough"] },
+    { name:"Pneumonia", severity:"high", desc:"Lung infection that can be bacterial, viral, or fungal. Medical evaluation essential.", symptoms:["Cough","Fever","Shortness of breath","Chest tightness","Rapid breathing"] },
+  ],
+  head: [
+    { name:"Tension Headache", severity:"low", desc:"Most common headache type, often stress-related. Pain relievers and rest usually effective.", symptoms:["Headache"] },
+    { name:"Migraine", severity:"medium", desc:"Intense throbbing headache, often with nausea and light sensitivity. Requires specific treatment.", symptoms:["Migraine","Headache","Vision changes"] },
+    { name:"Meningitis", severity:"high", desc:"Serious inflammation of brain/spinal cord membranes. Requires emergency medical care.", symptoms:["Headache","Neck stiffness","Fever","Confusion"] },
+    { name:"Vertigo / BPPV", severity:"medium", desc:"Inner ear disorder causing dizziness. Positional maneuvers and medication can help.", symptoms:["Dizziness","Fainting","Hearing loss","Tinnitus"] },
+  ],
+  digestive: [
+    { name:"Gastroenteritis", severity:"medium", desc:"Stomach flu causing vomiting and diarrhea. Hydration is the primary treatment.", symptoms:["Diarrhea","Vomiting","Nausea","Stomach pain"] },
+    { name:"GERD / Acid Reflux", severity:"low", desc:"Stomach acid flowing back into esophagus. Dietary changes and antacids are first-line treatment.", symptoms:["Heartburn","Bloating","Nausea","Stomach pain"] },
+    { name:"Appendicitis", severity:"high", desc:"Inflammation of the appendix requiring emergency surgery. Do not delay seeking care.", symptoms:["Stomach pain","Vomiting","Nausea","Loss of appetite"] },
+    { name:"IBS", severity:"low", desc:"Irritable bowel syndrome — chronic digestive condition. Managed with diet and stress reduction.", symptoms:["Bloating","Constipation","Diarrhea","Stomach pain"] },
+  ],
+  cardiovascular: [
+    { name:"Anxiety / Panic Attack", severity:"medium", desc:"Intense anxiety mimicking cardiac symptoms. Breathing exercises and therapy are effective.", symptoms:["Palpitations","Chest tightness","Shortness of breath","Cold sweats"] },
+    { name:"Heart Attack (MI)", severity:"high", desc:"⚠️ EMERGENCY. Call 112 immediately. Every minute counts for heart muscle survival.", symptoms:["Chest pain","Palpitations","Cold sweats","Shortness of breath","Fainting"] },
+    { name:"Hypertension", severity:"medium", desc:"High blood pressure often has no symptoms but increases risk of stroke and heart disease.", symptoms:["High BP symptoms","Headache","Dizziness","Fatigue"] },
+    { name:"Arrhythmia", severity:"medium", desc:"Irregular heartbeat requiring ECG evaluation. Some types are benign, others need treatment.", symptoms:["Irregular heartbeat","Palpitations","Dizziness","Fainting"] },
+  ],
+  musculoskeletal: [
+    { name:"Muscle Strain", severity:"low", desc:"Common due to overuse or sudden movement. RICE therapy (Rest, Ice, Compression, Elevation).", symptoms:["Muscle cramps","Tenderness","Weakness","Back pain"] },
+    { name:"Arthritis", severity:"medium", desc:"Joint inflammation — multiple types. Early diagnosis helps prevent joint damage.", symptoms:["Joint pain","Stiffness","Swollen joints","Difficulty walking"] },
+    { name:"Osteoporosis", severity:"medium", desc:"Weakened bones increasing fracture risk. Calcium, Vitamin D and exercise are key.", symptoms:["Bone pain","Back pain","Weakness","Bruising"] },
+    { name:"Fracture", severity:"high", desc:"Broken bone requiring immediate X-ray and medical treatment.", symptoms:["Bone pain","Swollen joints","Difficulty walking","Tenderness"] },
+  ],
+  skin: [
+    { name:"Eczema / Dermatitis", severity:"low", desc:"Inflammatory skin condition causing itchy rashes. Topical treatments and moisturizers help.", symptoms:["Itching","Rash","Dry skin","Redness"] },
+    { name:"Psoriasis", severity:"medium", desc:"Autoimmune condition causing rapid skin cell buildup. Dermatologist consultation recommended.", symptoms:["Rash","Itching","Dry skin","Nail changes"] },
+    { name:"Allergic Reaction", severity:"medium", desc:"Immune response to allergens. Identify and avoid triggers. Antihistamines for relief.", symptoms:["Rash","Itching","Swelling","Redness"] },
+    { name:"Skin Infection (Cellulitis)", severity:"high", desc:"Bacterial skin infection spreading through tissue. Antibiotics required, don't delay.", symptoms:["Redness","Swelling","Blisters","Rash"] },
+  ],
+  eyes: [
+    { name:"Conjunctivitis", severity:"low", desc:"Pink eye infection — bacterial or viral. Usually resolves in 1–2 weeks with treatment.", symptoms:["Redness","Discharge","Itching","Dry eyes"] },
+    { name:"Dry Eye Syndrome", severity:"low", desc:"Insufficient tear production. Artificial tears and screen breaks provide relief.", symptoms:["Dry eyes","Blurry vision","Eye pain","Redness"] },
+    { name:"Glaucoma", severity:"high", desc:"Optic nerve damage from high eye pressure. Early treatment can prevent blindness.", symptoms:["Vision loss","Eye pain","Blurry vision","Headache"] },
+    { name:"Retinal Detachment", severity:"high", desc:"⚠️ EMERGENCY. Sudden vision changes with floaters need immediate ophthalmology care.", symptoms:["Vision loss","Floaters","Double vision","Light sensitivity"] },
+  ],
+};
+
+let selectedSymptoms = new Set();
+let currentSystem = 'general';
+
+function selectSystem(el, system) {
+  document.querySelectorAll('.system-card').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  currentSystem = system;
+  renderSymptoms(symptomsBySystem[system]);
+  selectedSymptoms.clear();
+  renderSelectedTags();
+  document.getElementById('resultsContainer').innerHTML = `<div class="empty-state"><div class="empty-icon">🩺</div><div class="empty-text">Select symptoms and analyze.</div></div>`;
+  document.getElementById('emergencyBanner').classList.remove('show');
+}
+
+function renderSymptoms(list) {
+  document.getElementById('symptomChips').innerHTML = list.map(s => `
+    <div class="symptom-chip ${selectedSymptoms.has(s)?'selected':''}" onclick="toggleSymptom('${s}', this)">${s}</div>
+  `).join('');
+}
+
+function filterSymptoms() {
+  const q = document.getElementById('symptomSearch').value.toLowerCase();
+  const list = (symptomsBySystem[currentSystem] || []).filter(s => s.toLowerCase().includes(q));
+  document.getElementById('symptomChips').innerHTML = list.map(s => `
+    <div class="symptom-chip ${selectedSymptoms.has(s)?'selected':''}" onclick="toggleSymptom('${s}', this)">${s}</div>
+  `).join('');
+}
+
+function toggleSymptom(s, el) {
+  if (selectedSymptoms.has(s)) { selectedSymptoms.delete(s); el.classList.remove('selected'); }
+  else { selectedSymptoms.add(s); el.classList.add('selected'); }
+  renderSelectedTags();
+}
+
+function renderSelectedTags() {
+  const container = document.getElementById('selectedTags');
+  if (!selectedSymptoms.size) {
+    container.innerHTML = `<span style="color:var(--muted);font-size:0.8rem;align-self:center;padding:0.3rem">No symptoms selected yet...</span>`;
+    return;
+  }
+  container.innerHTML = [...selectedSymptoms].map(s => `
+    <div class="selected-tag">${s} <span class="tag-remove" onclick="removeSymptom('${s}')">✕</span></div>
+  `).join('');
+}
+
+function removeSymptom(s) {
+  selectedSymptoms.delete(s);
+  renderSelectedTags();
+  filterSymptoms();
+}
+
+function updateSeverity() {
+  const val = document.getElementById('severitySlider').value;
+  const labels = ['','Very Mild','Mild','Mild','Moderate','Moderate','Moderate','Severe','Severe','Very Severe','Extreme'];
+  document.getElementById('severityLabel').textContent = `${labels[val]} (${val}/10)`;
+}
+
+function analyzeSymptoms() {
+  if (!selectedSymptoms.size) { alert('Please select at least one symptom.'); return; }
+  const btn = document.getElementById('analyzeBtn');
+  btn.textContent = '⏳ Analyzing...'; btn.disabled = true;
+  setTimeout(() => {
+    btn.textContent = '🔍 Analyze My Symptoms'; btn.disabled = false;
+    const condList = conditions[currentSystem] || conditions.general;
+    const severity = parseInt(document.getElementById('severitySlider').value);
+    const results = condList.map(c => {
+      const matchedCount = c.symptoms.filter(s => selectedSymptoms.has(s)).length;
+      const pct = Math.round((matchedCount / c.symptoms.length) * 100);
+      return { ...c, matchPct: pct };
+    }).filter(c => c.matchPct > 0).sort((a,b) => b.matchPct - a.matchPct);
+
+    const hasHighSeverity = severity >= 8 || results.some(r => r.severity === 'high' && r.matchPct > 40);
+    document.getElementById('emergencyBanner').classList.toggle('show', hasHighSeverity);
+
+    if (!results.length) {
+      document.getElementById('resultsContainer').innerHTML = `<div class="empty-state"><div class="empty-icon">🤔</div><div class="empty-text">No specific conditions matched. Try different symptoms or consult a doctor.</div></div>`;
+      return;
+    }
+
+    document.getElementById('resultsContainer').innerHTML = `
+      <p style="font-size:0.78rem;color:var(--muted);margin-bottom:1rem">Found ${results.length} potential condition${results.length>1?'s':''} based on your symptoms:</p>
+      ${results.map(r => `
+        <div class="result-card ${r.severity}">
+          <div class="rc-header">
+            <div class="rc-name">${r.name}</div>
+            <div class="severity-badge ${r.severity}">${r.severity.toUpperCase()}</div>
+          </div>
+          <div class="rc-match">
+            <div class="match-bar"><div class="match-fill" style="width:${r.matchPct}%"></div></div>
+            <div class="match-pct">${r.matchPct}%</div>
+          </div>
+          <div class="rc-desc">${r.desc}</div>
+          <div class="rc-actions">
+            <div class="rc-action-btn" onclick="alert('Learn more about ${r.name} — consult a medical database or doctor.')">ℹ️ Learn More</div>
+            <div class="rc-action-btn primary" onclick="alert('Finding doctors for ${r.name}...')">🩺 Find Specialist</div>
+          </div>
+        </div>
+      `).join('')}
+    `;
+  }, 1200);
+}
+
+renderSymptoms(symptomsBySystem.general);
+</script>
+</body>
+</html>
